@@ -1,75 +1,110 @@
-# RakuTrans AI
+# RakuTrans AI v2
 
 [English](README.md) | [日本語](README.ja.md) | [Tiếng Việt](README.vi.md)
 
-多彩なファイル形式に対応したAIドキュメント翻訳デスクトップアプリ：**PDF (`.pdf`)**、**Word (`.docx`)**、**Excel (`.xlsx`)**、**PowerPoint (`.pptx`)**、**CSV/TSV (`.csv`, `.tsv`)**、**JSON (`.json`)**、**プレーンテキスト (`.txt`)**、**Markdown (`.md`)**。
+**Rust + Tauri 2 + Svelte 5** で構築された高速・ネイティブなオープンソース（**AGPL-3.0-or-later**）AIドキュメント翻訳デスクトップ & CLI アプリケーションです。
 
-<p align="center">
-  <img src="assets/ui.png" alt="RakuTrans AI" />
-</p>
+**PDF (`.pdf`)**、**Word (`.docx`)**、**Excel (`.xlsx`)**、**PowerPoint (`.pptx`)**、**CSV/TSV (`.csv`, `.tsv`)**、**JSON (`.json`)**、**プレーンテキスト (`.txt`)**、**Markdown (`.md`)** のレイアウト・書式・数式を保ったまま翻訳できるほか、**19組のフォーマット変換**をオフラインかつ純Rustで実行できます。
 
 ---
 
-## 使用技術
+## 使用技術 (v2)
 
-- **開発言語**: Python 3.10+
-- **GUIフレームワーク**: CustomTkinter, TkinterDnD2
-- **ドキュメント処理**: PyMuPDF & pdf2docx (PDF), python-docx (Word), OpenPyXL (Excel), python-pptx (PowerPoint), MarkItDown (Markdown)
-- **AIプロバイダー**: Google GenAI (`google-genai`), OpenAI (`openai`), Anthropic Claude (`anthropic`)
-- **ストレージ & キャッシュ**: SQLite3 (翻訳メモリ), JSON (設定 & モデルキャッシュ)
-- **パッケージング**: PyInstaller, Inno Setup 6 (Windows)
+- **コアエンジン**: Rust Workspace（Edition 2024, MSRV 1.92）— 実行時に Python 不要
+- **デスクトップ GUI**: Tauri 2 + Svelte 5 + TypeScript + Vite
+- **インプレース PDF 翻訳**: MuPDF（`mupdf` crate）によるベクター表検出・スクリプト別 OS フォント選択・バイリンガル交互ページ PDF 出力
+- **Office 文書 (DOCX / PPTX / XLSX)**: ロスレス XML パッチャー（`ooxml-patch`: `zip` + `xot`）により数式・グラフ・ハイパーリンク・コメント・バイリンガルシートを保持
+- **オフライン形式変換**: 純 Rust の 19 組変換（PDF, DOCX, PPTX, XLSX, CSV/TSV, Markdown, TXT）。`docx → pdf` は LibreOffice (`soffice`) 優先＋内蔵 MuPDF フォールバック対応
+- **AI プロバイダー**: 非同期 REST クライアント（`reqwest`）による **Google Gemini**、**OpenAI**（Ollama / LM Studio 等の互換サーバー含む）、**Anthropic Claude** 直接接続
+- **セキュリティ & キャッシュ**: OS キーチェーン / 資格情報マネージャー（`keyring`）で API キーを安全に保管（`config.json` には平文保存しません）、SQLite WAL 翻訳メモリキャッシュ（`rusqlite` + `blake3`）
 
 ## ドキュメント
 
-- [速度・詳細設定ガイド（図解付き）](docs/ADVANCED_SETTINGS.ja.md) — レート制限プリセット、文書分割、カスタム API サーバー URL（Ollama / LM Studio / 社内プロキシ）の仕組みとトラブルシューティングを解説しています。
+- [速度・詳細設定ガイド（図解付き）](docs/ADVANCED_SETTINGS.ja.md) — レート制限プリセット、文書分割、カスタム API サーバー URL（Ollama / LM Studio / 社内プロキシ）の仕組みと HTTP 429 トラブルシューティング。
 
 ---
 
-## インストール & クイックスタート
+## 開発者向けクイックスタート
 
-自動環境構築スクリプト（Python 3.10+ 自動検出、`.venv` 修復、依存パッケージ自動インストール）を同梱しています：
+### 必要環境
 
-### 方法 1: ワンクリック起動（推奨）
+- **Rust**（stable `>= 1.92`、`cargo` / `rustfmt` / `clippy`）
+- **Node.js**（`>= 20`）& `npm`
+- **Linux のみ**: `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`, `libclang-dev`, `libssl-dev`, `pkg-config`
 
-- **macOS / Linux**:
-  ```bash
-  ./run.sh
-  ```
-- **Windows**: `run_windows.bat` をダブルクリック、またはコマンドプロンプトで実行:
-  ```cmd
-  run_windows.bat
-  ```
+### デスクトップアプリを起動（開発モード）
 
-*(初回実行時またはディレクトリ移動時も自動的に環境が修復・初期化され、アプリが立ち上がります)。*
+```bash
+cd apps/desktop
+npm install
+npm run tauri dev
+```
 
-### 方法 2: 事前環境セットアップ
+### ヘッドレス CLI の使い方
 
-事前に環境を構築・確認したい場合：
-- **macOS / Linux**: `./scripts/setup_env.sh`
-- **Windows**: `scripts\setup_env.bat`
+```bash
+# アプリ情報と対応形式を表示
+cargo run -p rakutrans-cli -- info
+
+# ドキュメント構造と推定リクエスト数を解析（--json 対応）
+cargo run -p rakutrans-cli -- inspect path/to/document.pdf --json
+
+# ドキュメント翻訳（APIキーは OS キーチェーンまたは環境変数から取得）
+cargo run -p rakutrans-cli -- translate path/to/report.xlsx --target ja --bilingual
+
+# オフライン形式変換（AI API 不要）
+cargo run -p rakutrans-cli -- convert path/to/slides.pptx --to md
+
+# SQLite 翻訳キャッシュ管理
+cargo run -p rakutrans-cli -- cache stats
+cargo run -p rakutrans-cli -- cache clear
+```
+
+### テスト・品質チェック
+
+```bash
+(cd apps/desktop && npm run check && npm run build)
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo-deny check advisories licenses sources
+```
 
 ---
 
-## スタンドアロンアプリのビルド・リリース
+## パッケージング & リリース
 
-Pythonのインストールが不要な実行ファイル・インストーラーを生成します：
+### ローカルでのインストーラービルド
 
-- **macOS (`.app` & `.dmg`)**: `./packaging/build_macos.sh` → `dist/RakuTrans.app` および `dist/RakuTrans-Installer-macOS.dmg` を出力
-- **Windows (`.exe` & インストーラー)**: `packaging\build_windows.bat` → `dist\RakuTrans\RakuTrans.exe` および `dist\RakuTrans-Installer-Windows.exe` を出力（Inno Setup 6 導入時、詳細は [docs/WINDOWS_INSTALLER_GUIDE.md](docs/WINDOWS_INSTALLER_GUIDE.md) を参照）
+```bash
+cd apps/desktop
+npm ci
+npm run tauri build
+```
 
-### インストール・アップデート方法（ユーザー向け）
+成果物は `target/release/bundle/` に出力されます：
+- **macOS**: `.app` & `.dmg`
+- **Windows**: NSIS `-setup.exe` & `.msi`
+- **Linux**: `.AppImage` & `.deb`
 
-[GitHub Releases](https://github.com/phunglb-pivot/rakutrans/releases) から最新版をダウンロードしてください。**古いバージョンを事前にアンインストールする必要はありません**（APIキー・設定・翻訳キャッシュ `~/.rakutrans/` は引き継がれます）：
+### インストール・アップデート（ユーザー向け）
 
-- **Windows (`RakuTrans-Installer-Windows.exe`)**: そのまま実行して上書きアップデートできます（起動中のアプリを自動終了し、古いランタイムファイルも整理します）。*(未署名のビルドで SmartScreen 警告が出た場合は **詳細情報 → 実行** をクリックしてください。)*
-- **macOS (`RakuTrans-Installer-macOS.dmg`)**: RakuTrans AI を終了 (`⌘Q`) し、`.dmg` を開いて **RakuTrans.app** を **Applications** へドラッグし **「置き換える (Replace)」** を選択します。*(未署名・未公証ビルドで初回起動がブロックされた場合は、**システム設定 → プライバシーとセキュリティ → このまま開く**、または `xattr -cr /Applications/RakuTrans.app` を実行してください。)*
-- **アプリ内アップデート確認**: 起動時に GitHub Releases の新バージョンを自動チェックします（**設定 → バージョン・アップデート** から手動確認や自動チェックの切り替えが可能）。
+[GitHub Releases](https://github.com/phunglb-pivot/rakutrans/releases) から最新版をダウンロードしてください：
+
+- **macOS (`.dmg`)**: RakuTrans AI を終了（`⌘Q`）し、`.dmg` を開いて **RakuTrans AI.app** を **Applications** へドラッグし **「置き換える (Replace)」** を選択します。*(未署名ビルドで初回起動がブロックされた場合は、**システム設定 → プライバシーとセキュリティ → このまま開く**、または `xattr -cr "/Applications/RakuTrans AI.app"` を実行してください。)*
+- **Windows (`-setup.exe`)**: NSIS インストーラーをそのまま実行してインストール・上書き更新できます。*(未署名ビルドで SmartScreen 警告が出た場合は **詳細情報 → 実行** を選択してください。)*
+- **Linux (`.AppImage` / `.deb`)**: `.AppImage` に実行権限を付与して起動するか、`.deb` パッケージを導入してください。
+- **アプリ内アップデート確認**: 起動時に GitHub Releases を自動確認します（**設定 → バージョン・アップデート** から変更可能）。
 
 ### 新バージョンのリリース手順（開発者向け）
 
-1. `rakutrans/core/config.py` の `APP_VERSION` を更新（例: `"1.0.1"`）し、`main` にコミットします。
+1. `Cargo.toml`（`[workspace.package].version`）、`apps/desktop/src-tauri/tauri.conf.json`、`apps/desktop/package.json` のバージョンを揃えて更新し、`main` にコミットします。
 2. 一致するタグを作成してプッシュします：
    ```bash
-   git tag v1.0.1 && git push origin main v1.0.1
+   git tag v2.0.0 && git push origin main v2.0.0
    ```
-3. GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）が自動テスト実行、`RakuTrans-Installer-macOS.dmg`・`RakuTrans-Installer-Windows.exe` のビルド、`SHA256SUMS.txt` 生成、GitHub Releases への公開を行います。
+3. GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）がバージョン整合チェック、`cargo-deny`・テスト実行、macOS/Windows/Linux インストーラーおよび CLI バイナリのビルド、`SHA256SUMS.txt` 生成、GitHub Releases への公開を自動実行します。
+
+## ライセンス
+
+**GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** のもとで公開されています。詳細は [LICENSE](LICENSE) を参照してください。

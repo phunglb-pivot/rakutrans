@@ -1,0 +1,4 @@
+[VI] RakuTrans AI Desktop Guide
+
+[VI] Drag and drop a document to begin translation.
+[VI] Supported formats include Word, Excel, PowerPoint, and PDF.

@@ -1,0 +1,33 @@
+[package]
+name = "rakutrans-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "rakutrans_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+rakutrans-cache = { path = "../../../crates/rakutrans-cache" }
+rakutrans-convert = { path = "../../../crates/rakutrans-convert" }
+rakutrans-core = { path = "../../../crates/rakutrans-core" }
+rakutrans-formats = { path = "../../../crates/rakutrans-formats" }
+rakutrans-llm = { path = "../../../crates/rakutrans-llm" }
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

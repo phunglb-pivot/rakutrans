@@ -1,0 +1,97 @@
+{
+  "csv": {
+    "input": "tests/golden/inputs/sample.csv",
+    "expected": "tests/golden/expected/sample_vi.csv",
+    "inspect": {
+      "type": "csv",
+      "rows": 3,
+      "columns": 4,
+      "translatable_cells": 8,
+      "unique_texts": 8,
+      "char_count": 71,
+      "unique_char_count": 71,
+      "delimiter": ","
+    }
+  },
+  "json": {
+    "input": "tests/golden/inputs/sample.json",
+    "expected": "tests/golden/expected/sample_vi.json",
+    "inspect": {
+      "type": "json",
+      "total_keys": 8,
+      "translatable_strings": 4,
+      "unique_texts": 4,
+      "char_count": 67,
+      "unique_char_count": 67
+    }
+  },
+  "txt": {
+    "input": "tests/golden/inputs/sample.txt",
+    "expected": "tests/golden/expected/sample_vi.txt",
+    "inspect": {
+      "type": "txt",
+      "char_count": 135,
+      "word_count": 20,
+      "line_count": 4
+    }
+  },
+  "md": {
+    "input": "tests/golden/inputs/sample.md",
+    "expected": "tests/golden/expected/sample_vi.md",
+    "inspect": {
+      "type": "markdown",
+      "char_count": 211,
+      "translatable_char_count": 210,
+      "word_count": 37,
+      "line_count": 13,
+      "section_count": 4
+    }
+  },
+  "docx": {
+    "input": "tests/golden/inputs/sample.docx",
+    "expected": "tests/golden/expected/sample_vi.docx",
+    "inspect": {
+      "type": "docx",
+      "paragraphs": 3,
+      "tables": 1,
+      "word_count": 18,
+      "char_count": 135,
+      "unique_char_count": 135,
+      "translatable_segments": 8
+    }
+  },
+  "pptx": {
+    "input": "tests/golden/inputs/sample.pptx",
+    "expected": "tests/golden/expected/sample_vi.pptx",
+    "inspect": {
+      "type": "pptx",
+      "slides": 1,
+      "shapes": 3,
+      "word_count": 22,
+      "char_count": 137,
+      "unique_char_count": 137,
+      "translatable_segments": 8
+    }
+  },
+  "xlsx": {
+    "input": "tests/golden/inputs/sample.xlsx",
+    "expected": "tests/golden/expected/sample_vi.xlsx",
+    "inspect": {
+      "type": "excel",
+      "sheet_count": 2,
+      "sheet_names": [
+        "Summary",
+        "Details"
+      ],
+      "translatable_cells": 4,
+      "unique_texts": 4,
+      "char_count": 86,
+      "unique_char_count": 86,
+      "formula_count": 2
+    }
+  },
+  "xlsx_bilingual": {
+    "input": "tests/golden/inputs/sample.xlsx",
+    "expected": "tests/golden/expected/sample_vi_bilingual.xlsx"
+  }
+}

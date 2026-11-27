@@ -1,1 +1,0 @@
-"""RakuTrans AI application package."""

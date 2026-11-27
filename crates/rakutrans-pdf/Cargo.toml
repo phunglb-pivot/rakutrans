@@ -1,0 +1,20 @@
+[package]
+name = "rakutrans-pdf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+mupdf.workspace = true
+rakutrans-core = { path = "../rakutrans-core" }
+rakutrans-llm = { path = "../rakutrans-llm" }
+regex.workspace = true
+thiserror.workspace = true
+unicode-linebreak.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,15 @@
+{
+  "zebra_title": "[VI] System Overview",
+  "alpha_version": 2,
+  "enabled": true,
+  "sections": [
+    {
+      "heading": "[VI] Getting Started",
+      "count": 10
+    },
+    {
+      "heading": "[VI] Advanced Settings",
+      "notes": "[VI] Keep API key secure."
+    }
+  ]
+}

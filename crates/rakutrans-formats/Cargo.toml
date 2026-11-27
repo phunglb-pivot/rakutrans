@@ -1,0 +1,28 @@
+[package]
+name = "rakutrans-formats"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+csv.workspace = true
+ooxml-patch = { path = "../ooxml-patch" }
+rakutrans-cache = { path = "../rakutrans-cache" }
+rakutrans-core = { path = "../rakutrans-core" }
+rakutrans-llm = { path = "../rakutrans-llm" }
+rakutrans-pdf = { path = "../rakutrans-pdf" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+xot.workspace = true
+
+[dev-dependencies]
+mupdf.workspace = true
+tempfile.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

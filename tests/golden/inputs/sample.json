@@ -1,0 +1,15 @@
+{
+  "zebra_title": "System Overview",
+  "alpha_version": 2,
+  "enabled": true,
+  "sections": [
+    {
+      "heading": "Getting Started",
+      "count": 10
+    },
+    {
+      "heading": "Advanced Settings",
+      "notes": "Keep API key secure."
+    }
+  ]
+}

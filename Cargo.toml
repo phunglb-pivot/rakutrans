@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/rakutrans-core",
+    "crates/rakutrans-cache",
+    "crates/rakutrans-llm",
+    "crates/ooxml-patch",
+    "crates/rakutrans-formats",
+    "crates/rakutrans-pdf",
+    "crates/rakutrans-convert",
+    "crates/rakutrans-cli",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.92"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+anyhow = "1"
+blake3 = "1"
+chardetng = "1"
+clap = { version = "4", features = ["derive"] }
+csv = "1.4"
+directories = "6"
+encoding_rs = "0.8"
+fancy-regex = "0.20"
+httpdate = "1"
+keyring = "4"
+mupdf = { version = "0.8", default-features = false, features = ["img", "svg", "system-fonts", "base14-fonts", "brotli"] }
+regex = "1"
+reqwest = { version = "0.13", features = ["json", "gzip"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-util = "0.7"
+unicode-linebreak = "0.1"
+wiremock = "0.6"
+xot = "0.31"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[workspace.lints.rust]
+unsafe_code = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

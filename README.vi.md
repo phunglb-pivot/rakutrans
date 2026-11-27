@@ -1,75 +1,110 @@
-# RakuTrans AI
+# RakuTrans AI v2
 
 [English](README.md) | [日本語](README.ja.md) | [Tiếng Việt](README.vi.md)
 
-Ứng dụng Desktop dịch thuật bằng AI hỗ trợ đa định dạng: **PDF (`.pdf`)**, **Word (`.docx`)**, **Excel (`.xlsx`)**, **PowerPoint (`.pptx`)**, **CSV/TSV (`.csv`, `.tsv`)**, **JSON (`.json`)**, **Plain Text (`.txt`)** và **Markdown (`.md`)**.
+Ứng dụng Desktop & CLI dịch tài liệu bằng AI mã nguồn mở (**AGPL-3.0-or-later**), viết thuần bằng **Rust + Tauri 2 + Svelte 5**.
 
-<p align="center">
-  <img src="assets/ui.png" alt="RakuTrans AI" />
-</p>
+Hỗ trợ dịch giữ nguyên bố cục cho **PDF (`.pdf`)**, **Word (`.docx`)**, **Excel (`.xlsx`)**, **PowerPoint (`.pptx`)**, **CSV/TSV (`.csv`, `.tsv`)**, **JSON (`.json`)**, **Plain Text (`.txt`)** và **Markdown (`.md`)** — kèm bộ chuyển đổi định dạng offline thuần Rust hỗ trợ **19 cặp định dạng**.
 
 ---
 
-## Công nghệ sử dụng
+## Công nghệ sử dụng (v2)
 
-- **Ngôn ngữ nền tảng**: Python 3.10+
-- **Giao diện (GUI)**: CustomTkinter, TkinterDnD2
-- **Xử lý tài liệu**: PyMuPDF & pdf2docx (PDF), python-docx (Word), OpenPyXL (Excel), python-pptx (PowerPoint), MarkItDown (Markdown)
-- **Nền tảng AI**: Google GenAI (`google-genai`), OpenAI (`openai`), Anthropic Claude (`anthropic`)
-- **Lưu trữ & Cache**: SQLite3 (Bộ nhớ dịch thuật), JSON (Cấu hình & Cache model)
-- **Đóng gói ứng dụng**: PyInstaller, Inno Setup 6 (Windows)
+- **Lõi xử lý**: Rust Workspace (Edition 2024, MSRV 1.92) — không cần Python ở runtime
+- **Giao diện (GUI)**: Tauri 2 + Svelte 5 + TypeScript + Vite
+- **Dịch PDF tại chỗ**: MuPDF (`mupdf`) nhận diện bảng vector, tự chọn font hệ thống theo ngôn ngữ và hỗ trợ xuất PDF song ngữ xen kẽ trang
+- **Tài liệu Office (DOCX / PPTX / XLSX)**: Bộ vá XML không mất dữ liệu (`ooxml-patch` trên `zip` + `xot`), bảo toàn công thức, biểu đồ, hyperlink, ghi chú và xuất Excel song ngữ
+- **Chuyển đổi định dạng offline**: Thuần Rust 19 cặp định dạng (PDF, DOCX, PPTX, XLSX, CSV/TSV, Markdown, TXT); tùy chọn dùng LibreOffice (`soffice`) cho `docx → pdf` với fallback flow-PDF tích hợp sẵn
+- **Nền tảng AI**: REST client bất đồng bộ trực tiếp (`reqwest`) cho **Google Gemini**, **OpenAI** (và server tương thích như Ollama / LM Studio), **Anthropic Claude**
+- **Bảo mật & Cache**: Lưu API key an toàn trong OS Keychain / Credential Manager (`keyring`, không bao giờ ghi plaintext vào `config.json`), bộ nhớ đệm dịch thuật SQLite WAL (`rusqlite` + `blake3`)
 
 ## Tài liệu hướng dẫn
 
-- [Hướng dẫn Cài đặt Nâng cao & Tốc độ (kèm sơ đồ)](docs/ADVANCED_SETTINGS.vi.md) — giải thích chi tiết các chế độ tốc độ, cách chia nhỏ tài liệu, Custom API Server URL (Ollama / LM Studio / Proxy công ty) và cách xử lý lỗi 429.
+- [Hướng dẫn Cài đặt Nâng cao & Tốc độ (kèm sơ đồ)](docs/ADVANCED_SETTINGS.vi.md) — giải thích các preset tốc độ, chia batch/chunk, Custom API Server URL (Ollama / LM Studio / Proxy công ty) và xử lý lỗi HTTP 429.
 
 ---
 
-## Cài đặt & Khởi chạy nhanh
+## Khởi chạy cho nhà phát triển
 
-Dự án đã được tích hợp bộ script tự động hóa toàn bộ môi trường (tự phát hiện Python, tự tạo & sửa lỗi `.venv`, tự cài đặt thư viện):
+### Yêu cầu môi trường
 
-### Cách 1: Khởi chạy 1 chạm (Khuyến nghị)
+- **Rust** (stable `>= 1.92`) kèm `cargo`, `rustfmt`, `clippy`
+- **Node.js** (`>= 20`) & `npm`
+- **Riêng Linux**: `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`, `libclang-dev`, `libssl-dev`, `pkg-config`
 
-- **macOS / Linux**:
-  ```bash
-  ./run.sh
-  ```
-- **Windows**: Nhấp đúp vào `run_windows.bat` hoặc chạy trong CMD/PowerShell:
-  ```cmd
-  run_windows.bat
-  ```
+### Chạy ứng dụng Desktop (Dev Mode)
 
-*(Script sẽ tự động khởi tạo môi trường ảo, khôi phục nếu thư mục bị di chuyển và mở ứng dụng ngay lập tức).*
+```bash
+cd apps/desktop
+npm install
+npm run tauri dev
+```
 
-### Cách 2: Thiết lập môi trường trước
+### Sử dụng CLI (Headless)
 
-Nếu bạn muốn chuẩn bị trước môi trường hoặc kiểm tra tương thích:
-- **macOS / Linux**: `./scripts/setup_env.sh`
-- **Windows**: `scripts\setup_env.bat`
+```bash
+# Xem thông tin ứng dụng & định dạng hỗ trợ
+cargo run -p rakutrans-cli -- info
+
+# Phân tích cấu trúc file trước khi dịch (hỗ trợ --json)
+cargo run -p rakutrans-cli -- inspect path/to/document.pdf --json
+
+# Dịch tài liệu (API key lấy từ OS Keychain hoặc biến môi trường GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY)
+cargo run -p rakutrans-cli -- translate path/to/report.xlsx --target vi --bilingual
+
+# Chuyển đổi định dạng offline (không gọi AI)
+cargo run -p rakutrans-cli -- convert path/to/slides.pptx --to md
+
+# Quản lý bộ nhớ đệm SQLite
+cargo run -p rakutrans-cli -- cache stats
+cargo run -p rakutrans-cli -- cache clear
+```
+
+### Chạy kiểm thử & Kiểm tra chất lượng
+
+```bash
+(cd apps/desktop && npm run check && npm run build)
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo-deny check advisories licenses sources
+```
 
 ---
 
-## Đóng gói & Phát hành ứng dụng
+## Đóng gói & Phát hành
 
-Tạo bộ cài đặt chạy trực tiếp không cần người dùng cuối phải cài đặt Python:
+### Tự build bộ cài đặt Desktop
 
-- **macOS (`.app` & `.dmg`)**: `./packaging/build_macos.sh` → tạo `dist/RakuTrans.app` và `dist/RakuTrans-Installer-macOS.dmg`
-- **Windows (`.exe` & Installer)**: `packaging\build_windows.bat` → tạo `dist\RakuTrans\RakuTrans.exe` và `dist\RakuTrans-Installer-Windows.exe` (khi đã cài Inno Setup 6, xem [docs/WINDOWS_INSTALLER_GUIDE.md](docs/WINDOWS_INSTALLER_GUIDE.md))
+```bash
+cd apps/desktop
+npm ci
+npm run tauri build
+```
 
-### Tải về & Cập nhật phiên bản mới (Người dùng cuối)
+File cài đặt được tạo trong `target/release/bundle/`:
+- **macOS**: `.app` & `.dmg`
+- **Windows**: NSIS `-setup.exe` & `.msi`
+- **Linux**: `.AppImage` & `.deb`
 
-Tải phiên bản mới nhất tại [GitHub Releases](https://github.com/phunglb-pivot/rakutrans/releases). **Không cần xoá/gỡ phiên bản cũ trước** — API key, cài đặt và bộ nhớ đệm dịch thuật trong `~/.rakutrans/` luôn được giữ nguyên:
+### Tải về & Cập nhật (Người dùng cuối)
 
-- **Windows (`RakuTrans-Installer-Windows.exe`)**: Chạy thẳng bộ cài mới để cài đè nâng cấp (tự động đóng app cũ nếu đang chạy và dọn file runtime cũ trước khi chép bản mới). *(Nếu Windows SmartScreen hiện cảnh báo trên bản chưa ký số, chọn **More info → Run anyway**.)*
-- **macOS (`RakuTrans-Installer-macOS.dmg`)**: Thoát RakuTrans AI (`⌘Q`), mở file `.dmg`, kéo **RakuTrans.app** vào **Applications** và chọn **Replace**. *(Trên bản chưa ký số/notarize, nếu macOS Gatekeeper chặn ở lần mở đầu tiên, chọn **System Settings → Privacy & Security → Open Anyway** hoặc chạy `xattr -cr /Applications/RakuTrans.app`.)*
-- **Kiểm tra cập nhật trong app**: Ứng dụng tự động kiểm tra phiên bản mới từ GitHub Releases khi khởi động (có thể bật/tắt hoặc kiểm tra thủ công trong **Cài đặt → Phiên bản & Cập nhật**).
+Tải phiên bản mới nhất tại [GitHub Releases](https://github.com/phunglb-pivot/rakutrans/releases):
 
-### Quy trình phát hành phiên bản mới (Dành cho maintainer)
+- **macOS (`.dmg`)**: Thoát RakuTrans AI (`⌘Q`), mở file `.dmg`, kéo **RakuTrans AI.app** vào **Applications** và chọn **Replace**. *(Trên bản chưa ký số/notarize, nếu Gatekeeper chặn lần mở đầu tiên, chọn **System Settings → Privacy & Security → Open Anyway** hoặc chạy `xattr -cr "/Applications/RakuTrans AI.app"`.)*
+- **Windows (`-setup.exe`)**: Chạy thẳng bộ cài NSIS để cài mới hoặc nâng cấp. *(Nếu Windows SmartScreen hiện cảnh báo trên bản chưa ký số, chọn **More info → Run anyway**.)*
+- **Linux (`.AppImage` / `.deb`)**: Cấp quyền chạy cho `.AppImage` hoặc cài gói `.deb`.
+- **Kiểm tra cập nhật trong app**: Tự động kiểm tra GitHub Releases khi khởi động (tùy chỉnh trong **Cài đặt → Phiên bản & Cập nhật**).
 
-1. Tăng `APP_VERSION` trong `rakutrans/core/config.py` (ví dụ `"1.0.1"`) và commit lên `main`.
-2. Tạo và đẩy tag trùng khớp với version:
+### Quy trình phát hành phiên bản mới (Maintainer)
+
+1. Cập nhật đồng bộ version tại `Cargo.toml` (`[workspace.package].version`), `apps/desktop/src-tauri/tauri.conf.json` và `apps/desktop/package.json`, sau đó commit lên `main`.
+2. Tạo và đẩy tag:
    ```bash
-   git tag v1.0.1 && git push origin main v1.0.1
+   git tag v2.0.0 && git push origin main v2.0.0
    ```
-3. GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) sẽ tự động chạy unit test, build `RakuTrans-Installer-macOS.dmg` và `RakuTrans-Installer-Windows.exe`, tạo `SHA256SUMS.txt` và đăng lên GitHub Releases.
+3. GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) tự động kiểm tra khớp version, chạy `cargo-deny` và test, build bộ cài macOS/Windows/Linux + CLI, tạo `SHA256SUMS.txt` và đăng lên GitHub Releases.
+
+## Giấy phép
+
+Phát hành theo giấy phép **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. Xem chi tiết tại [LICENSE](LICENSE).

@@ -9,150 +9,213 @@ on:
 permissions:
   contents: write
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  build-macos:
-    name: Build macOS (.dmg)
-    runs-on: macos-latest
-    timeout-minutes: 20
+  verify-version:
+    name: Verify Version & License Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-
-      - name: Verify tag matches config.APP_VERSION
-        if: github.ref_type == 'tag'
+      - name: Verify Cargo.toml, tauri.conf.json, package.json, and git tag match
         shell: bash
         run: |
-          TAG_VER="${GITHUB_REF_NAME#v}"
-          APP_VER="$(python3 scripts/check_env.py --meta APP_VERSION)"
-          echo "Tag version: $TAG_VER | config.APP_VERSION: $APP_VER"
-          if [ "$TAG_VER" != "$APP_VER" ]; then
-            echo "::error::Git tag ($GITHUB_REF_NAME) does not match rakutrans/core/config.py APP_VERSION ($APP_VER). Please update APP_VERSION before tagging."
+          CARGO_VER="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          TAURI_VER="$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")"
+          PKG_VER="$(node -p "require('./apps/desktop/package.json').version")"
+          echo "Cargo.toml: $CARGO_VER | tauri.conf.json: $TAURI_VER | package.json: $PKG_VER"
+          if [ "$CARGO_VER" != "$TAURI_VER" ] || [ "$CARGO_VER" != "$PKG_VER" ]; then
+            echo "::error::Version mismatch across Cargo.toml ($CARGO_VER), tauri.conf.json ($TAURI_VER), and package.json ($PKG_VER)."
             exit 1
           fi
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG_VER="${GITHUB_REF_NAME#v}"
+            if [ "$TAG_VER" != "$CARGO_VER" ]; then
+              echo "::error::Git tag ($GITHUB_REF_NAME) does not match workspace version ($CARGO_VER)."
+              exit 1
+            fi
+          fi
 
-      - name: Set up virtual environment and build dependencies
-        shell: bash
-        run: |
-          RAKUTRANS_PYTHON="$(which python3)" bash scripts/setup_env.sh --with-build
-
-      - name: Run unit tests
-        shell: bash
-        run: |
-          .venv/bin/python -m unittest discover -s tests -v
-
-      - name: Build macOS .app and .dmg
-        shell: bash
-        env:
-          RAKUTRANS_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
-        run: |
-          bash packaging/build_macos.sh
-          test -d "dist/RakuTrans.app"
-          test -f "dist/RakuTrans-Installer-macOS.dmg"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "dist/RakuTrans.app/Contents/Info.plist"
-
-      - name: Upload macOS DMG artifact
-        uses: actions/upload-artifact@v7
+      - name: Check licenses and advisories
+        uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          name: macos-dmg
-          path: dist/RakuTrans-Installer-macOS.dmg
+          command: check advisories licenses sources
+
+  build-macos:
+    name: Build macOS (.dmg + CLI)
+    needs: verify-version
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies & check
+        working-directory: apps/desktop
+        run: npm ci && npm run check && npm run build
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Build macOS Tauri DMG bundle
+        working-directory: apps/desktop
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
+        run: npm run tauri -- build --bundles dmg
+
+      - name: Build release CLI binary
+        run: |
+          cargo build --release -p rakutrans-cli
+          mkdir -p release-out
+          cp target/release/bundle/dmg/*.dmg release-out/
+          tar -czf release-out/rakutrans-cli-macos-aarch64.tar.gz -C target/release rakutrans
+          ls -lh release-out/
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifacts
+          path: release-out/*
           if-no-files-found: error
 
   build-windows:
-    name: Build Windows (.exe Installer)
+    name: Build Windows (NSIS Installer + CLI)
+    needs: verify-version
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
 
-      - name: Verify tag matches config.APP_VERSION
-        if: github.ref_type == 'tag'
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies & check
+        working-directory: apps/desktop
+        run: npm ci && npm run check && npm run build
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Build Windows NSIS installer
+        working-directory: apps/desktop
+        run: npm run tauri -- build --bundles nsis
+
+      - name: Build release CLI binary
         shell: pwsh
         run: |
-          $tagVer = $env:GITHUB_REF_NAME -replace '^v', ''
-          $appVer = python scripts/check_env.py --meta APP_VERSION
-          Write-Host "Tag version: $tagVer | config.APP_VERSION: $appVer"
-          if ($tagVer -ne $appVer) {
-            Write-Error "Git tag ($env:GITHUB_REF_NAME) does not match rakutrans/core/config.py APP_VERSION ($appVer). Please update APP_VERSION before tagging."
-            exit 1
-          }
+          cargo build --release -p rakutrans-cli
+          New-Item -ItemType Directory -Force -Path release-out | Out-Null
+          Copy-Item target/release/bundle/nsis/*.exe release-out/
+          Compress-Archive -Path target/release/rakutrans.exe -DestinationPath release-out/rakutrans-cli-windows-x64.zip -Force
+          Get-ChildItem release-out
 
-      - name: Ensure Inno Setup 6 is installed
-        shell: pwsh
-        run: |
-          $isccPaths = @(
-            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
-            "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe"
-          )
-          $found = $isccPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $found) {
-            Write-Host "Inno Setup 6 not found. Installing via Chocolatey..."
-            choco install innosetup -y --no-progress
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } else {
-            Write-Host "Found Inno Setup 6 at: $found"
-          }
-
-      - name: Set up virtual environment and build dependencies
-        shell: pwsh
-        run: |
-          $env:RAKUTRANS_PYTHON = (Get-Command python).Source
-          $env:RAKUTRANS_NO_PAUSE = "1"
-          cmd /c scripts\setup_env.bat --with-build --no-pause
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Run unit tests
-        shell: pwsh
-        run: |
-          .venv\Scripts\python.exe -m unittest discover -s tests -v
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Build Windows executable and installer
-        shell: pwsh
-        run: |
-          $env:RAKUTRANS_NO_PAUSE = "1"
-          cmd /c packaging\build_windows.bat --ci
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path "dist\RakuTrans-Installer-Windows.exe")) {
-            Write-Error "Expected installer dist\RakuTrans-Installer-Windows.exe was not generated."
-            exit 1
-          }
-
-      - name: Upload Windows Installer artifact
-        uses: actions/upload-artifact@v7
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: windows-installer
-          path: dist/RakuTrans-Installer-Windows.exe
+          name: windows-artifacts
+          path: release-out/*
+          if-no-files-found: error
+
+  build-linux:
+    name: Build Linux (AppImage / DEB + CLI)
+    needs: verify-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Linux Tauri & MuPDF build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libclang-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies & check
+        working-directory: apps/desktop
+        run: npm ci && npm run check && npm run build
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Build Linux DEB & AppImage bundles
+        working-directory: apps/desktop
+        run: npm run tauri -- build --bundles deb,appimage
+
+      - name: Build release CLI binary
+        run: |
+          cargo build --release -p rakutrans-cli
+          mkdir -p release-out
+          cp target/release/bundle/deb/*.deb release-out/ || true
+          cp target/release/bundle/appimage/*.AppImage release-out/ || true
+          tar -czf release-out/rakutrans-cli-linux-x64.tar.gz -C target/release rakutrans
+          ls -lh release-out/
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: release-out/*
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
-    needs: [build-macos, build-windows]
+    needs: [build-macos, build-windows, build-linux]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download macOS artifact
-        uses: actions/download-artifact@v8
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
         with:
-          name: macos-dmg
           path: release-assets
-
-      - name: Download Windows artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-installer
-          path: release-assets
+          merge-multiple: true
 
       - name: Generate SHA-256 checksums
         shell: bash
@@ -162,17 +225,16 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-') }}
           body: |
-            ### Upgrading from a previous version
-            Your API keys, settings, and translation cache in `~/.rakutrans` are preserved automatically — **you do not need to uninstall first**.
+            ### RakuTrans AI v2 (Pure Rust + Tauri 2)
+            Zero Python required at runtime. Includes native in-place PDF translation (MuPDF), lossless OOXML patching (DOCX/PPTX/XLSX), offline 19-pair format converter, and OS Keychain API key storage.
 
-            - **Windows (`RakuTrans-Installer-Windows.exe`)**: Run the installer directly to upgrade over your existing installation. *(If Windows SmartScreen appears on unsigned builds, click **More info → Run anyway**.)*
-            - **macOS (`RakuTrans-Installer-macOS.dmg`)**: Quit RakuTrans AI (`⌘Q`), open the `.dmg`, drag **RakuTrans.app** into **Applications**, and choose **Replace**. *(On unsigned builds, if Gatekeeper blocks first launch, allow it via **System Settings → Privacy & Security → Open Anyway**.)*
-          files: |
-            release-assets/RakuTrans-Installer-macOS.dmg
-            release-assets/RakuTrans-Installer-Windows.exe
-            release-assets/SHA256SUMS.txt
+            - **macOS (`.dmg`)**: Quit RakuTrans AI (`⌘Q`), open the `.dmg`, drag **RakuTrans AI.app** into **Applications**, and choose **Replace**. *(On unsigned builds, allow first launch via **System Settings → Privacy & Security → Open Anyway** or `xattr -cr "/Applications/RakuTrans AI.app"`.)*
+            - **Windows (`-setup.exe`)**: Run the NSIS installer directly to install or upgrade. *(If Windows SmartScreen appears on unsigned builds, click **More info → Run anyway**.)*
+            - **Linux (`.AppImage` / `.deb`)**: Run the `.AppImage` (`chmod +x`) or install the `.deb` package.
+            - **Headless CLI**: Extract `rakutrans-cli-*` for scripted/CI usage (`rakutrans --help`).
+          files: release-assets/*

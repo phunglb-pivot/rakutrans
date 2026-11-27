@@ -1,0 +1,24 @@
+[package]
+name = "rakutrans-convert"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+csv.workspace = true
+ooxml-patch = { path = "../ooxml-patch" }
+rakutrans-core = { path = "../rakutrans-core" }
+rakutrans-formats = { path = "../rakutrans-formats" }
+rakutrans-pdf = { path = "../rakutrans-pdf" }
+regex.workspace = true
+tempfile.workspace = true
+tokio-util.workspace = true
+xot.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+mupdf.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,4 @@
+RakuTrans AI Desktop Guide
+
+Drag and drop a document to begin translation.
+Supported formats include Word, Excel, PowerPoint, and PDF.
